@@ -59,7 +59,7 @@ $('next').onclick = () => { location.hash = `lesson-${(stop + 1) % LESSONS.lengt
 
 // ---------- panels ----------
 function open(name) {
-  tab = name; if (name === 'time') $('ttime').append($('timebox')); if (name !== 'lesson' && name !== 'star' && eng?.solo) eng.setSolo(null); if (name !== 'star' && name !== 'goto' && sel) { sel = null; eng.dirty = true; } $('panel').hidden = !name; document.body.classList.toggle('panel', !!name); $('panel').scrollTop = 0;
+  tab = name; if (name && !$('help').hidden) help(false); if (name === 'time') $('ttime').append($('timebox')); if (name !== 'lesson' && name !== 'star' && eng?.solo) eng.setSolo(null); if (name !== 'star' && name !== 'goto' && sel) { sel = null; eng.dirty = true; } $('panel').hidden = !name; document.body.classList.toggle('panel', !!name); $('panel').scrollTop = 0;
   document.querySelectorAll('[data-panel]').forEach(s => s.classList.toggle('on', s.dataset.panel === name));
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-expanded', b.dataset.tab === name));
   if (name === 'set' && custom) hr(); lift();

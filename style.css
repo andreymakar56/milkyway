@@ -106,7 +106,7 @@ body.drop::after{content:"Drop the table to load it";position:fixed;inset:12px;b
 #nav{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
 #nav button{background:var(--panel);border-color:var(--line);width:44px;height:44px;padding:0;font-size:22px;font-weight:400}#compass{touch-action:none;cursor:grab}
 #help{position:absolute;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;z-index:6}
-#help h2{font-size:22px;font-weight:500;margin-bottom:10px}#help dd{color:var(--ink)}#help .touch{display:none}
+#help h2{font-size:22px;font-weight:500;margin-bottom:10px}#help dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#help dd{color:var(--ink);overflow-wrap:break-word}#help .touch{display:none}
 @media(pointer:coarse){#help .touch{display:grid}#help .mouse{display:none}}
 #labels .planet{color:#a9dbe2}#labels .hov::before{content:"";position:absolute;left:-29px;top:-2px;width:20px;height:20px;border:1.5px solid #ffffffb0;border-radius:50%}
 #when{display:block;font:300 22px/1.2 Montserrat,system-ui,sans-serif;margin:2px 0 4px;font-variant-numeric:tabular-nums}#timemsg:empty{display:none}#ltime #timebox{border-top:1px solid var(--line);padding-top:12px;margin-bottom:2px}
