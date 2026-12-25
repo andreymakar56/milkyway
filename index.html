@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Milky Way Model</title>
+<meta name="description" content="An interactive scientific model of the Milky Way galaxy, built from real star positions.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500&family=Poppins:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="space" aria-label="3D view of the stars. Drag to move, right-drag to turn, scroll or pinch to zoom, W A S D to fly."></canvas>
+
+<div id="home">
+  <header class="hero">
+    <nav aria-label="Main">
+      <a class="logo" href="#top"><img src="logo.svg" alt="" width="44" height="44"><span>Milky Way<br>Model</span></a>
+      <div><a href="#about">About</a><a href="#lessons">Lessons</a><a href="#your-set">Your own set</a><a href="#data">Data</a><button class="lang"></button></div>
+    </nav>
+    <div class="title">
+      <h1>Milky Way Model</h1>
+      <p>An interactive scientific model of the Milky Way galaxy</p>
+      <a class="start" href="#model">Get started</a>
+    </div>
+    <svg id="ridge" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <p class="credit" id="skynote">The sky above this ridge is the model itself, seen from Earth.</p>
+  </header>
+
+  <main>
+    <section id="about">
+      <div>
+        <h2>A telescope for schools that don’t have one</h2>
+        <p>Most schools have no observatory, and many teach no astronomy at all. This model needs only a browser. Every star in it has a measured position, brightness and colour, so a class can ask real questions of it.</p>
+        <p>Two school students built the first version between 2023 and 2025, and more than a hundred pupils used it. This is the rebuilt edition.</p>
+      </div>
+      <figure id="parallax">
+        <svg viewBox="0 0 460 300" role="img" aria-label="How parallax gives distance"></svg>
+        <label for="plx">Move the star <output id="plxout"></output></label>
+        <input id="plx" type="range" min="0" max="100" value="38">
+        <figcaption>As Earth goes around the Sun, a near star shifts against the far ones. That small angle, the parallax, is the only reason this map has depth. The angle here is hugely exaggerated.</figcaption>
+      </figure>
+    </section>
+
+    <section id="original">
+      <h2>The original, 2023–2025</h2>
+      <p>Two school students wrote the first version in JavaScript. These pictures come from their own screen recordings.</p>
+      <div class="cols">
+        <figure><img src="original/sphere.jpg" alt="White dots forming a curved shell on a dark background" width="900" height="674" loading="lazy"><figcaption>25 December 2023. The first stars. Without distances, they all sit on one curved surface.</figcaption></figure>
+        <figure><img src="original/depth.jpg" alt="Stars spreading out from the Sun, with green catalogue data in the corner" width="900" height="675" loading="lazy"><figcaption>26 December 2023. Parallax gives the stars depth, and selecting one shows its catalogue data.</figcaption></figure>
+        <figure><img src="original/colour.jpg" alt="Stars in several colours on a phone screen" width="880" height="661" loading="lazy"><figcaption>A later version, with stars in colour, running on a phone.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="lessons">
+      <h2><span id="stopcount" data-dyn>Ten</span> stops, one lesson</h2>
+      <p>Each stop flies you somewhere and leaves the class with a question. Start anywhere.</p>
+      <ol id="stops"></ol>
+    </section>
+
+    <section id="your-set">
+      <div>
+        <h2>Bring your own stars</h2>
+        <p>Load a table and its objects appear in the model with rings around them, next to a Hertzsprung–Russell diagram of the set. The file stays on your device.</p>
+        <p>A row needs a position and either a parallax or a distance. Everything else is optional.</p>
+        <p><a class="start" href="#my-set">Open the loader</a></p>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>name</code></td><td>Any label</td></tr>
+          <tr><td><code>ra</code>, <code>dec</code></td><td>Sky coordinates in degrees (ICRS)</td></tr>
+          <tr><td><code>parallax</code></td><td>Milliarcseconds, or use the next one</td></tr>
+          <tr><td><code>distance_pc</code></td><td>Parsecs (<code>distance_ly</code> also works)</td></tr>
+          <tr><td><code>gmag</code></td><td>Brightness seen from Earth, in magnitudes</td></tr>
+          <tr><td><code>bp_rp</code> or <code>teff</code></td><td>Colour index, or temperature in kelvin</td></tr>
+        </tbody></table></div>
+    </section>
+
+    <section id="data">
+      <h2>What is real, and what is drawn</h2>
+      <div class="cols">
+        <div><b id="count" data-dyn>3.2 million</b><p>stars with measured positions, from ESA’s Gaia DR3 catalogue. Stars too bright for Gaia, such as Sirius and Vega, come from Hipparcos (VizieR I/239).</p></div>
+        <div><b id="reach">10%</b><p>or better: how precisely every Gaia star here has its parallax measured. This is a small sample: the galaxy has hundreds of billions of stars, and the map favours bright and nearby ones.</p></div>
+        <div><b>Schematic</b><p>is the word for the spiral. Nobody has photographed our galaxy from outside, so its arms are an approximate drawing. The Sun’s planets stand where they are today, with surfaces mapped by spacecraft; only Uranus and Earth’s clouds are drawn. Planets of other stars are drawings, and so are the tilts of their orbits.</p></div>
+      </div>
+      <p class="small">Star colour follows temperature, with saturation raised so differences are visible. Dust between the stars reddens distant ones, so they can look cooler than they are.</p>
+    </section>
+  </main>
+  <footer>
+    <a class="logo" href="#top"><img src="logo.svg" alt="" width="44" height="44"><span>Milky Way<br>Model</span></a>
+    <p>This work has made use of data from the European Space Agency (ESA) mission <a href="https://www.cosmos.esa.int/gaia">Gaia</a>, processed by the Gaia Data Processing and Analysis Consortium (<a href="https://www.cosmos.esa.int/web/gaia/dpac/consortium">DPAC</a>); the <a href="https://vizier.cds.unistra.fr">VizieR</a> catalogue service, CDS, Strasbourg; the <a href="https://exoplanetarchive.ipac.caltech.edu">NASA Exoplanet Archive</a>; and planet maps by NASA and the USGS Astrogeology Science Center.</p>
+  </footer>
+</div>
+
+<div id="app" hidden>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="bar">
+    <a class="logo" href="#top" aria-label="Back to the home page"><img src="logo.svg" alt="" width="36" height="36"></a>
+    <form id="find" role="search"><input id="q" type="search" placeholder="Star, place or Gaia ID" aria-label="Search for a star, place or Gaia ID" autocomplete="off" spellcheck="false"><div id="hits" hidden></div></form>
+    <div id="tabs"><button data-tab="goto" aria-expanded="false">Go to</button><button data-tab="lesson" aria-expanded="false">Lessons</button><button data-tab="set" aria-expanded="false">My set</button><button data-tab="time" aria-expanded="false">Time</button><button data-tab="layers" aria-expanded="false">Layers</button><button class="lang short"></button></div>
+  </div>
+
+  <aside id="panel" hidden>
+    <button id="close" aria-label="Close panel">×</button>
+    <section data-panel="star"><h2><i id="swatch"></i><span id="sname"></span></h2><p id="skind"></p><div id="kids"></div><dl id="facts"></dl><p id="bnote" class="small" hidden></p><p id="sbtns"><button id="flystar" class="solid">Fly there</button> <a id="simbad" target="_blank" rel="noopener">Look up in SIMBAD</a></p></section>
+    <section data-panel="goto"><h2>Go to coordinates</h2><p>Finds the point in space. Parallax sets how far away it is.</p>
+      <form id="coords"><label>RA, degrees<input id="gra" inputmode="decimal" placeholder="101.287"></label><label>Dec, degrees<input id="gdec" inputmode="decimal" placeholder="-16.716"></label><label>Parallax, mas<input id="gplx" inputmode="decimal" placeholder="379.2"></label><button class="solid">Go</button></form><p id="gomsg" role="status"></p></section>
+    <section data-panel="lesson"><p id="lnum"></p><h2 id="ltitle"></h2><p id="ltext"></p><canvas id="lhr" hidden role="img" aria-label="Hertzsprung–Russell diagram of the Pleiades"></canvas><div id="ltime"></div><p id="lask"></p><p class="row"><button id="prev">Back</button><button id="next" class="solid">Next stop</button></p></section>
+    <section data-panel="set"><h2>My set</h2>
+      <div id="setin"><p>Choose a file, drop one anywhere on the page, or paste a table with a header row.</p>
+        <p class="row"><label class="solid file" for="file">Choose a CSV file</label><input id="file" type="file" accept=".csv,.tsv,.txt,text/csv"></p>
+        <textarea id="paste" rows="4" aria-label="Paste a table" spellcheck="false" placeholder="name,ra,dec,parallax,gmag,bp_rp&#10;Vega,279.235,38.784,130.23,0.03,0.0"></textarea>
+        <p class="row"><button id="usepaste">Load pasted table</button></p>
+        <p>Or try one of these:</p><p class="row"><button data-sample="pleiades">Pleiades cluster</button><button data-sample="planet-hosts">Stars with planets</button></p></div>
+      <div id="setout" hidden><p id="setsum"></p><canvas id="hr" role="img" aria-label="Hertzsprung–Russell diagram of the set"></canvas><p class="small" id="hrnote">Hot stars left, bright stars up. Rings are your set; grey dots are other stars in view.</p>
+        <label class="check"><input id="only" type="checkbox"> Hide all other stars</label><p class="row"><button id="flyset" class="solid">Show the whole set</button><button id="dropset">Remove set</button></p></div>
+      <p id="setmsg" role="status"></p></section>
+    <section data-panel="time"><h2>Time</h2><p>Stars move, but slowly. Slide to see where today’s stars were, or will be, by their measured speeds.</p>
+      <div id="ttime"><div id="timebox"><output id="when" for="years" data-dyn></output><input id="years" type="range" min="-100000" max="100000" step="500" value="0" aria-label="Year, counted from today"><p class="row"><button id="play" class="solid" data-dyn></button><button id="today">Back to today</button></p><p id="timemsg" role="status"></p></div></div>
+      <p class="small">Each star keeps its present speed in a straight line, and where its speed toward or away from us is unmeasured, that part is taken as zero. That is good for the shapes of constellations over this span, not for millions of years. The Sun’s planets and your own set are shown for today only.</p></section>
+    <section data-panel="layers"><h2>Layers</h2>
+      <label class="check"><input id="figures" type="checkbox" checked> Constellation lines</label>
+      <label class="check"><input id="rings" type="checkbox" checked> Distance rings</label>
+      <label class="check"><input id="names" type="checkbox" checked> Names</label>
+      <label class="check"><input id="galaxy" type="checkbox" checked> Drawing of the spiral <small>(illustration)</small></label>
+      <label class="check"><input id="orbits" type="checkbox" checked> Planet orbits</label>
+      <label class="check"><input id="hosts" type="checkbox"> Mark stars with known planets</label>
+      <label class="check"><input id="flat" type="checkbox"> Take parallax away</label>
+      <label class="wide">Brightness<input id="exposure" type="range" min="-3" max="4" step="0.1" value="0"></label>
+      <p class="row"><button class="lang"></button></p></section>
+  </aside>
+
+  <div id="scale"><p id="where" role="status"></p>
+    <input id="far" type="range" min="0" max="100" step="0.1" value="0" aria-label="Distance from the target">
+    <div id="ticks"><button data-v="0">Earth</button><button data-v="20">Planets</button><button data-v="42">Nearest stars</button><button data-v="60">Neighbourhood</button><button data-v="78">The disc</button><button data-v="97">Galaxy</button></div></div>
+  <div id="nav"><button id="ask" aria-expanded="false" aria-label="How to move around">?</button><button id="compass" aria-label="Turn the view: drag. Level it: click." title="Drag to turn, click to level"><svg viewBox="-24 -24 48 48" width="44" height="44" aria-hidden="true"><circle r="20" fill="none" stroke="#ffffff55"/><ellipse id="plane" rx="17" ry="6" fill="#f0a39b2e" stroke="#f0a39b"/><circle id="core" r="3.4" fill="#ffd9a0"/></svg></button><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button></div>
+  <div id="help" hidden role="dialog" aria-label="How to move around"><h2>Moving around</h2>
+    <dl class="mouse"><dt>Drag</dt><dd>Move</dd><dt>Right-drag or Shift-drag</dt><dd>Turn</dd><dt>Scroll</dt><dd>Zoom to the pointer</dd><dt>Double-click a star</dt><dd>Fly to it</dd><dt>W A S D, Q and E</dt><dd>Fly</dd><dt>Shift</dt><dd>Fly faster</dd></dl>
+    <dl class="touch"><dt>One finger</dt><dd>Move</dd><dt>Pinch</dt><dd>Zoom there</dd><dt>Two fingers</dt><dd>Turn</dd><dt>Double-tap a star</dt><dd>Fly to it</dd></dl><button id="gotit" class="solid">Got it</button></div>
+  <p id="load" role="status"></p>
+</div>
+<div id="fail" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
