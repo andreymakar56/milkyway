@@ -112,6 +112,8 @@ void main(){
   }
   if(uPix<uDot){float px=b/w,k=smoothstep(uDot+.8,uDot-.8,px);o=vec4(uA/max(uA.r,max(uA.g,uA.b))*.9*k*uAlpha,k*uAlpha);return;}
   float lat=dot(n,uPole),day=smoothstep(-.06,.25,dot(n,uSun))*max(.22,dot(n,uSun)*.9+.12);
+  // On Earth it is light from sunrise to sunset, and dusk lasts until the Sun is 6 degrees down. Moonlight keeps the night side just visible.
+  if(uLook==4){float up=dot(n,uSun);day=.035+smoothstep(-.105,.1,up)*(.4+.565*sqrt(max(up,0.)));}
   vec3 s=nw*2.+uSeed;vec3 k;
   if(uLook==1){float f=fbm(s*2.2)*.5+fbm(s*9.)*.5;k=mix(uB,uA,smoothstep(.32,.62,f));}
   else if(uLook==2){float tb=fbm(vec3(lat*9.+uSeed,s.xy*1.6));k=mix(uA,uB,smoothstep(.25,.75,.5+.5*sin(lat*21.+tb*5.)*(.45+.55*n3(vec3(lat*6.,uSeed,3.)))));}

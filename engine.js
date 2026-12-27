@@ -127,7 +127,7 @@ export class Engine {
     if (!gl) throw new Error('webgl2');
     this.cam = { t: [0, 0, 0], r: SKY_R, yaw: Math.PI, pitch: 0, roll: 0, fov: 70 };
     this.goalFov = 70; this.sr = SKY_R; this.ft = [0, 0, 0]; this.zoomLeft = 0; this.anchor = null; this.hold = null; this.keys = {}; this.v = [0, 0, 0]; this.run = 0; this.slide = null;
-    this.sun = sunSystem(); this.earth = this.sun.bodies[2]; this.cam.t = [...this.earth.p]; this.hosts = new Map(); this.systems = new Map([['sun', this.sun]]); this.slow = 0; this.years = 0;
+    this.sun = sunSystem(); this.clock = Date.now(); this.earth = this.sun.bodies[2]; this.cam.t = [...this.earth.p]; this.hosts = new Map(); this.systems = new Map([['sun', this.sun]]); this.slow = 0; this.years = 0;
     this.opt = { exposure: 0, figures: true, rings: true, galaxy: true, flat: false, only: false, hosts: false, orbits: true };
     this.shift = 0; this.goalShift = 0; this.flat = 0; this.nodes = new Map(); this.user = null; this.loading = 0; this.drawn = 0; this.failed = 0;
     const phone = Math.min(screen.width, screen.height) < 700;
@@ -511,6 +511,14 @@ export class Engine {
     const s = otherSystem(h, p); this.systems.set(key, s); return s;
   }
   setHosts(list) { for (const h of list) h.p0 = h.p = h.p.map(Math.fround); this.hosts = new Map(list.map(h => [h.p.join(), h])); this.hostDots = { n: list.length, data: this.pack(list.map(h => [...h.p, 9, .8])), vel: new Int16Array(list.flatMap(h => h.v)) }; this.upload(this.hostDots); this.dirty = true; }
+  // Keep the Sun's planets at this very moment, so day and night on Earth fall where they really are.
+  tick(when = Date.now()) {
+    this.clock = when; const e = this.eye(), old = this.sun.bodies, far = b => Math.hypot(...b.p.map((v, i) => v - e[i])) / b.R;
+    const near = old.reduce((a, b) => far(b) < far(a) ? b : a), ride = this.sky ? this.earth : old.find(b => b.p === this.hold?.p) || (far(near) < 300 ? near : null), was = ride && [...ride.p];
+    sunSystem(when).bodies.forEach((b, i) => { const o = old[i]; b.p.forEach((v, k) => { o.p[k] = v; }); o.pole = b.pole; o.ax = b.ax; o.ay = b.ay; });
+    if (ride) for (const t of [this.cam.t, this.ft]) ride.p.forEach((v, i) => { t[i] += v - was[i]; });     // the camera travels with its planet
+    if (this.system === this.sun) this.dirty = true;
+  }
   layout() {     // which bodies are on screen now, and how large
     const n = this.findNear(), e = this.b.eye, H = this.canvas.height, py = this.b.py, out = []; this.globe = null; this.system = null; this.glow = this.calm = 0;
     const size = b => { b.d = Math.hypot(...b.p.map((v, i) => v - e[i])); b.px = b.d > b.R * 1.0001 ? b.R / Math.sqrt(b.d * b.d - b.R * b.R) * py * this.h / 2 : 1e5; return b; };
@@ -562,7 +570,7 @@ export class Engine {
   }
   // ---------- drawing ----------
   frame(now) {
-    requestAnimationFrame(t => this.frame(t)); if (this.lost) return;
+    requestAnimationFrame(t => this.frame(t)); if (this.lost) return; if (!this.fly && Math.abs(Date.now() - this.clock) > 5000) this.tick();
     const c = this.cam, dt = Math.min(.1, (now - (this.last || now)) / 1000); this.last = now;
     if (this.fly) {
       const f = this.fly, s = Math.min(1, Math.max(0, (now - f.t0) / f.ms)), k = s < .5 ? 4 * s * s * s : 1 - (2 - 2 * s) ** 3 / 2, [m, r, left] = f.at(f.S * k);
