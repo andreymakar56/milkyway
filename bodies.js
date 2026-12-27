@@ -38,8 +38,10 @@ function stance(name, d) {   // unit vectors to the north pole, to longitude 0 a
   const x = N.map((v, i) => v * Math.cos(w) + Q[i] * Math.sin(w)); return { pole: eqToGal(P), ax: eqToGal(x), ay: eqToGal(cross(P, x)) };
 }
 // Maps made from spacecraft pictures, with a colour correction where the original was tinted: [saturation, red, green, blue].
-const MAPS = { Mercury: [1, 1.75, 1.65, 1.55], Venus: [.85, 1, 1, 1], Earth: [1.05, 1.15, 1.15, 1.12], Moon: [1, 1.05, 1.03, 1], Mars: [1.15, 1.12, .92, .8], Jupiter: [.55, 1.1, 1.05, 1.08], Saturn: [.5, 1.04, 1.04, 1.02], Neptune: [1.25, .8, 1.05, 1.35] };
-const mapOf = n => MAPS[n] ? { map: n.toLowerCase(), grade: MAPS[n] } : {};
+const MAPS = { Mercury: [1, 1.75, 1.65, 1.55], Venus: [.8, 1, 1.03, 1.05], Earth: [1, 1.3, 1.3, 1.28], Moon: [1, .98, .97, .95], Mars: [1.2, 1.35, .98, .72], Jupiter: [1.1, 1.04, 1, .93], Saturn: [.5, 1.04, 1.04, 1.02], Neptune: [1.25, .8, 1.05, 1.35] };
+// Wider versions of a map, fetched only when the planet is large enough on screen to show them.
+const WIDE = { Mercury: 8192, Venus: 8192, Earth: 8192, Moon: 8192, Mars: 8192, Jupiter: 3600 };
+const mapOf = n => MAPS[n] ? { map: n.toLowerCase(), grade: MAPS[n], wide: WIDE[n] || 0 } : {};
 
 function onOrbit(a, e, inc, peri, node, E) {   // ecliptic coordinates, in au
   const w = (peri - node) * D, O = node * D, I = inc * D, x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E);
@@ -83,11 +85,19 @@ export const BODY_VS = `#version 300 es
 void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`;
 export const BODY_FS = `#version 300 es
 precision highp float; out vec4 o;
-uniform vec3 uC,uSun,uPole,uA,uB; uniform mat3 uCam; uniform vec2 uInv,uRes; uniform float uShift,uPix,uDot,uGlare,uAlpha,uSeed,uTime,uSpots,uGlow,uWhite; uniform int uLook; uniform bool uRing,uMapped; uniform vec3 uAx,uAy; uniform vec4 uGrade; uniform sampler2D uMap;
+uniform vec3 uC,uSun,uPole,uA,uB; uniform mat3 uCam; uniform vec2 uInv,uRes; uniform float uShift,uPix,uDot,uGlare,uAlpha,uSeed,uTime,uSpots,uGlow,uWhite,uGrain; uniform int uLook; uniform bool uRing,uMapped; uniform vec3 uAx,uAy; uniform vec4 uGrade; uniform sampler2D uMap;
 float h(vec3 p){p=fract(p*.3183099+vec3(.11,.17,.13));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
   return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}
+vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+// Convection cells: how far a point is from the lane between its two nearest cell centres.
+vec2 cells(vec3 x,float t){vec3 w=x*1.4;x+=.55*vec3(n3(w),n3(w+9.),n3(w+21.));vec3 i=floor(x-.5);float a=9.,b=9.,id=0.;for(int k=0;k<8;k++){vec3 g=i+vec3(k&1,(k>>1)&1,k>>2),d=g+.5+.3*sin(t+6.2832*h3(g))-x;float e=dot(d,d);if(e<a){b=a;a=e;id=h(g);}else if(e<b)b=e;}return vec2(sqrt(b)-sqrt(a),id);}
+float grain(vec3 x,float t){vec2 c=cells(x,t);return smoothstep(-.04,.42,c.x)*(.72+.5*c.y);}
+// Sunspots: a dark core and a streaky half-dark rim. Gives how much light is left.
+float spots(vec3 s,vec3 up,float px){vec3 q=s*7.,i=floor(q-.5);float l=1.;for(int k=0;k<8;k++){vec3 g=i+vec3(k&1,(k>>1)&1,k>>2),r=h3(g+31.);if(r.x>.2)continue;vec3 d=q-(g+.5+.3*sin(6.2832*h3(g)));float off=dot(d,up);if(abs(off)>.35)continue;d-=up*off;
+    float R=.06+.2*r.y*r.y,e=length(d)/R;if(e>1.5)continue;vec3 v=normalize(d+1e-6);vec3 z=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*d/R;e*=1.+.5*(n3(z*1.3+g)-.5)+.35*(n3(z.yzx*2.9+g)-.5)+.25*(n3(z.zxy*7.+g)-.5);float streak=.12*(n3(v*26.+g)-.5)*smoothstep(60.,300.,px);
+    l=min(l,mix(mix(.04,.5+streak,smoothstep(.4,.56,e)),1.,smoothstep(.88,1.06,e)));}return l;}
 // Undo the tone curve, so a surface keeps the shading it is given here.
 vec3 paint(vec3 c){float L=max(c.r,max(c.g,c.b));return L>0.?c/L*sinh(min(L,1.)*asinh(4.*uWhite))*.25:c;}
 void main(){
@@ -95,17 +105,20 @@ void main(){
   float tc=dot(uC,rd);vec3 cr=cross(uC,rd);float b=tc>0.?length(cr):1e9,w=length(uC)*uInv.y*2./uRes.y,mu=sqrt(max(0.,1.-b*b));
   vec3 n=-cross(rd,cross(uC,rd))-rd*mu,nw=uCam*n;float hit=smoothstep(1.+w*.7,1.-w*.7,b);vec3 c=vec3(0.);float a=0.;
   if(uLook==0){                                    // a star
-    float px=b/w;vec3 deep=pow(uA,vec3(2.1));
+    float px=b/w;vec3 deep=pow(uA,vec3(mix(5.5,2.2,clamp((1.-min(uA.r,uA.b))*1.6,0.,1.))));
     if(uPix>.8){
       vec3 s=nw*(1.+uSeed*.01)+uSeed;float t=uTime*.03;
-      float k=mix(.35,1.,min(1.,uSpots*1.25)),g=mix(.5,fbm(s*30.+vec3(t,-t,t*.7)),k),big=fbm(s*2.6-t*.3);
-      float spot=smoothstep(.70,.78,fbm(s*4.1+9.))*uSpots;
-      vec3 face=mix(deep,mix(uA,vec3(1.),.22*mu),.3+.7*mu*(.55+.6*g))*(.66+.36*pow(mu,.6))*(.80+.30*g+.14*big*k)*(1.-.6*spot);
+      // Cells keep splitting into smaller ones as you come closer, down to their estimated true size.
+      float k=min(1.,uSpots*1.25),lod=max(0.,log2(uGrain*5./uPix)),l0=floor(lod),f=uGrain*exp2(-l0);
+      float g=mix(grain(s*f,t*6.),grain(s*f*.5+17.,t*6.),lod-l0);float near=smoothstep(8.,30.,uPix/uGrain);if(near>0.)g+=(fbm(s*uGrain*3.5+vec3(t,-t,t))-.47)*.9*near;
+      float big=fbm(s*9.+fbm(s*4.)*2.-t*.2)-.47,left=mix(1.,spots(s,nw,uPix),k),edge=pow(1.-mu,2.);
+      float lit=(.45+.55*pow(mu,.7))*(1.+k*(mix(.42,.2,smoothstep(0.,3.,lod))*(g-.5)*(.35+.65*mu)*smoothstep(.3,1.,left)+.16*big+.3*edge*smoothstep(0.,.2,big)))*left;
+      lit=max(lit,0.);vec3 face=min(mix(deep,mix(uA,vec3(1.),.25*mu),smoothstep(.3,1.05,lit))*pow(lit,.6),vec3(1.));
       c=paint(face)*hit;a=hit;
     }
     float e=max(0.,b-1.),fade=smoothstep(uGlow,uGlow*.35,b)*smoothstep(1.,7.,uPix);
     float ray=.75+.5*n3(vec3(normalize(n.xy+1e-6)*5.,uTime*.05+uSeed));
-    c+=paint(mix(deep,uA,.45)*(.46*exp(-e*3.*ray)+.20/(1.+e*e*1.2))*fade)*(1.-hit);
+    c+=paint(mix(deep,uA,.45)*(.42*exp(-e*3.6*ray)+.12/(1.+e*e*1.2))*fade)*(1.-hit);
     float r=px*px/(uGlare*uGlare),g2=1.-smoothstep(5.,60.,uPix);      // the glow of a star too far to have a disc
     if(r<1.)c+=(uA*exp(-r*2.6)*(1.-r)*.62+mix(uA,vec3(1.),.28)*exp(-r*9.))*uAlpha*g2;
     o=vec4(c,a);return;
@@ -115,21 +128,26 @@ void main(){
   // On Earth it is light from sunrise to sunset, and dusk lasts until the Sun is 6 degrees down. Moonlight keeps the night side just visible.
   if(uLook==4){float up=dot(n,uSun);day=.035+smoothstep(-.105,.1,up)*(.4+.565*sqrt(max(up,0.)));}
   vec3 s=nw*2.+uSeed;vec3 k;
-  if(uLook==1){float f=fbm(s*2.2)*.5+fbm(s*9.)*.5;k=mix(uB,uA,smoothstep(.32,.62,f));}
+  if(uLook==1){float f=fbm(s*2.2)*.5+fbm(s*9.)*.5;if(uPix>150.)f+=(fbm(s*70.)-.47)*.22*smoothstep(150.,500.,uPix);k=mix(uB,uA,smoothstep(.32,.62,f));}
   else if(uLook==2){float tb=fbm(vec3(lat*9.+uSeed,s.xy*1.6));k=mix(uA,uB,smoothstep(.25,.75,.5+.5*sin(lat*21.+tb*5.)*(.45+.55*n3(vec3(lat*6.,uSeed,3.)))));}
   else if(uLook==3){k=mix(uB,uA,fbm(vec3(lat*5.,s.xy*1.3)+fbm(s*2.)));}
   else{float cl=smoothstep(.46,.68,fbm(s*2.1+fbm(s*3.)*.8));k=mix(uA,uB,max(cl*.85,smoothstep(.84,.99,abs(lat)+.12*n3(s*4.)-.06)*.95));}
   if(uMapped){
     vec2 t=vec2(atan(dot(n,uAy),dot(n,uAx))/6.2831853+.5,.5-asin(clamp(lat,-1.,1.))/3.14159265),dx=dFdx(t),dy=dFdy(t);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
     k=textureGrad(uMap,t,dx,dy).rgb;k=mix(vec3(dot(k,vec3(.3,.59,.11))),k,uGrade.x)*uGrade.yzw;
-    if(uLook==4){vec3 q3=vec3(dot(n,uAx),dot(n,uAy),lat)*2.;float cl=smoothstep(.5,.78,fbm(q3*vec3(1.,1.,1.9)+fbm(q3*2.6)*.9))*.85;
-      float sea=smoothstep(.02,.12,k.b-k.r);vec3 hv=normalize(uSun-rd);c+=vec3(1.,.95,.85)*pow(max(dot(n,hv),0.),60.)*sea*(1.-cl)*.35*hit;k=mix(k,vec3(.95),cl);}
+    if(uLook==4){vec3 q3=vec3(dot(n,uAx),dot(n,uAy),lat)*2.;float wisp=uPix>120.?(fbm(q3*22.+fbm(q3*9.)*2.)-.47)*.3*smoothstep(120.,400.,uPix):0.,cl=smoothstep(.52,.8,fbm(q3*vec3(1.,1.,1.9)+fbm(q3*2.6)*.9)+wisp)*.85;
+      float sea=smoothstep(.02,.12,k.b-k.r);vec3 hv=normalize(uSun-rd);float gl=max(dot(n,hv),0.);c+=vec3(1.,.93,.8)*(pow(gl,220.)*.09+pow(gl,40.)*.05)*sea*(1.-cl)*hit;k=mix(k,vec3(.95),cl);}
     c+=paint(k*day)*hit;a=hit;
   }else{c=k*day*hit;a=hit;}
   if(uLook==4||(uLook==3&&!uMapped))c+=(uLook==4?vec3(.3,.55,1.):uA)*exp(-max(0.,b-1.)*60.)*pow(1.-mu,2.)*max(0.,dot(normalize(n),uSun)+.25)*.7*smoothstep(3.,20.,uPix);
   if(uRing){float dn=dot(rd,uPole),t=dot(uC,uPole)/(abs(dn)<1e-5?1e-5:dn);vec3 v=rd*t-uC;float rr=length(v);
-    if(t>0.&&rr>1.24&&rr<2.27&&(b>1.||t<tc-mu)){float band=(.45+.4*n3(vec3(rr*24.,1.,2.)))*smoothstep(1.24,1.5,rr)*(1.-.85*smoothstep(.05,.03,abs(rr-1.99)))*smoothstep(2.27,2.25,rr);
-      float sh=dot(v,uSun)<0.&&length(v-uSun*dot(v,uSun))<1.?.15:1.;c=mix(c,vec3(.86,.78,.62)*.75*sh,band);a=max(a,band);}}
+    if(t>0.&&rr>1.235&&rr<2.271&&(b>1.||t<tc-mu)){
+      // C ring, B ring, Cassini Division, A ring with the Encke Gap: true distances from Saturn. The fine ringlets are drawn.
+      float px=max(fwidth(rr),1e-5),fine=0.,am=.5;for(int i=0;i<5;i++){float fr=28.*exp2(float(i)*1.6);fine+=am*(n3(vec3(rr*fr,float(i)*7.,3.))-.5)*smoothstep(.6,.15,fr*px);am*=.8;}
+      float e=max(px,.004),band=.16*smoothstep(1.235,1.25,rr);band=mix(band,.86,smoothstep(1.527-e,1.527+e,rr));band=mix(band,.13,smoothstep(1.951-e,1.951+e,rr));band=mix(band,.6,smoothstep(2.027-e,2.027+e,rr));
+      band*=1.+fine*(rr>1.527&&rr<1.951?.75:.9);band*=1.-.9*smoothstep(.0035+px,.002,abs(rr-2.214))*min(1.,.004/px);band*=smoothstep(2.27+px*.5,2.268-px*.5,rr);
+      float along=dot(v,uSun),off=length(v-uSun*along),sh=along<0.?mix(.05,1.,smoothstep(.985,1.015,off)):1.;band=clamp(band,0.,.96);
+      c=mix(c,mix(vec3(.62,.56,.47),vec3(.9,.82,.67),smoothstep(.1,.8,band))*(.72+.5*fine)*sh,band);a=max(a,band);}}
   o=vec4(c,a);
 }`;
 export const LOOK = { star: 0, rock: 1, gas: 2, cloud: 3, earth: 4 };

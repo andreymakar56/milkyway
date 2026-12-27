@@ -132,6 +132,7 @@ export class Engine {
     this.shift = 0; this.goalShift = 0; this.flat = 0; this.nodes = new Map(); this.user = null; this.loading = 0; this.drawn = 0; this.failed = 0;
     const phone = Math.min(screen.width, screen.height) < 700;
     this.budget = phone ? 700000 : 3400000; this.maxDpr = phone ? 1.75 : 2;
+    const big = gl.getParameter(gl.MAX_TEXTURE_SIZE); this.maxMap = navigator.connection?.saveData || big < 4096 ? 0 : phone || big < 8192 || matchMedia('(pointer: coarse)').matches || navigator.deviceMemory < 6 ? 1 : 2;
     this.bg = [.02, .03, .045]; this.dirty = true; this.onframe = () => {}; this.onload = () => {};
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.setup();
@@ -527,14 +528,22 @@ export class Engine {
     for (const b of out) if (b.px > 3 && (!this.globe || b.d - b.R < this.globe.d - this.globe.R)) this.globe = b;
     return this.shown = out.sort((a, b) => b.d - a.d);
   }
-  // Planet maps are fetched the first time their planet is more than a dot.
+  // A planet's map is fetched the first time it is more than a dot, and wider versions as it fills the screen. Only one planet keeps wide maps at a time.
   mapFor(o) {
-    if (!o.map || o.px * this.dpr < 6) return null; const m = this.maps ||= new Map(); if (m.has(o.map)) return m.get(o.map);
-    m.set(o.map, null); const img = new Image(); img.onload = () => {
-      const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-      gl.activeTexture(gl.TEXTURE0); m.set(o.map, t); this.dirty = true;
-    }; img.onerror = () => setTimeout(() => m.delete(o.map), 5000); img.src = `${this.base}maps/${o.map}.jpg`; return null;
+    const px = o.px * this.dpr; if (!o.map || px < 6) return null; const all = this.maps ||= new Map(); if (!all.has(o.map)) all.set(o.map, { tex: [], busy: false }); const m = all.get(o.map);
+    const want = Math.min(this.maxMap, o.wide > 4096 ? 2 : o.wide ? 1 : 0, px > 700 ? 2 : px > 260 ? 1 : 0), have = m.tex.length - 1;
+    if (!m.busy && have < want) { const l = have < 0 ? 0 : want; m.busy = true; this.fetchMap(o.map, l).then(t => {
+      if (this.maps !== all) return; m.busy = false; const gl = this.gl;
+      if (l) for (const [n, q] of all) for (let i = q.tex.length - 1; i > 0; i--) { if (q.tex[i]) gl.deleteTexture(q.tex[i]); q.tex.length = i; }
+      m.tex[l] = t; this.dirty = true;
+    }, () => setTimeout(() => { m.busy = false; }, 5000)); }
+    return m.tex[have] || null;
+  }
+  async fetchMap(name, level) {
+    const r = await fetch(`${this.base}maps/${name}${['', '-4k', '-8k'][level]}.jpg`); if (!r.ok) throw new Error(r.status);
+    const img = await createImageBitmap(await r.blob()), gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); img.close(); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.activeTexture(gl.TEXTURE0); return t;
   }
   drawBodies(now) {
     const gl = this.gl, b = this.b, u = this.pBody.u, W = this.canvas.width, H = this.canvas.height, D = this.dpr, cam = v => [dot(v, b.r), dot(v, b.u), dot(v, b.f)];
@@ -550,7 +559,8 @@ export class Engine {
       else if (o.d > o.R * 7) continue; else gl.scissor(0, 0, W, H);
       gl.uniform3fv(u.uC, c.map(v => v / o.R)); gl.uniform1f(u.uPix, px); gl.uniform1f(u.uGlare, glare); gl.uniform1f(u.uAlpha, a); gl.uniform1f(u.uGlow, 7); gl.uniform1i(u.uLook, LOOK[o.look]); gl.uniform1i(u.uRing, o.ring ? 1 : 0); gl.uniform1f(u.uDot, (o.dot || 1) * D);
       gl.uniform1f(u.uSeed, star ? Math.abs(o.p[0] * 7.3 + o.p[1]) % 30 : o.seed || o.name.length * 3.7);
-      if (star) { gl.uniform3fv(u.uA, rgbFromTeff(o.T)); gl.uniform1f(u.uSpots, o.T < 6400 ? .8 : 0); if (px > 12) this.alive = true; }
+      if (star) { gl.uniform3fv(u.uA, rgbFromTeff(o.T)); gl.uniform1f(u.uSpots, Math.max(0, Math.min(.8, (7200 - o.T) / 1000)));
+        gl.uniform1f(u.uGrain, Math.max(9, Math.min(900, 700 * (o.T / 5772) / Math.max(.2, o.R / R_SUN) ** .75))); if (px > 12) this.alive = true; }
       else { const l = o.host3.map((v, i) => v - o.p[i]), k = Math.hypot(...l); gl.uniform3fv(u.uSun, cam(l.map(v => v / k))); gl.uniform3fv(u.uPole, cam(o.pole)); gl.uniform3fv(u.uA, o.A); gl.uniform3fv(u.uB, o.B); }
       const map = this.mapFor(o); gl.uniform1i(u.uMapped, map ? 1 : 0); if (map) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, map); gl.activeTexture(gl.TEXTURE0); gl.uniform3fv(u.uAx, cam(o.ax)); gl.uniform3fv(u.uAy, cam(o.ay)); gl.uniform4fv(u.uGrade, o.grade); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -585,7 +595,9 @@ export class Engine {
     }
     { const C = this.cam, k = this.fly || this.reduced ? 1 : 1 - Math.exp(-dt * 5), g = Math.log(C.r / this.sr); if (Math.abs(g) > .004) { this.sr *= Math.exp(g * k); this.dirty = true; } else this.sr = C.r; this.ft = this.ft.map((v, i) => lerp(v, C.t[i], k)); }
     // On a slow machine, draw fewer faint stars rather than stutter.
-    if (this.dirty && dt > 0 && dt < .2) { this.slow = lerp(this.slow, dt, .05); if (this.slow > .027 && now - (this.cutAt || 0) > 2500 && this.budget > 300000) { this.budget = Math.max(300000, Math.min(this.budget, this.drawn) * .7); this.cutAt = now; this.stream(); } }
+    if (this.dirty && dt > 0 && dt < .2) { this.slow = lerp(this.slow, dt, .05);
+      if (this.slow > .045 && this.globe?.px > this.h * .2 && this.maxDpr > 1 && now - (this.cutAt || 0) > 2500) { this.maxDpr = Math.max(1, Math.min(this.maxDpr, this.dpr) - .5); this.cutAt = now; this.resize(); }     // a surface filling the screen: draw it a little coarser
+      else if (this.slow > .027 && now - (this.cutAt || 0) > 2500 && this.budget > 300000) { this.budget = Math.max(300000, Math.min(this.budget, this.drawn) * .7); this.cutAt = now; this.stream(); } }
     if (this.alive && !this.reduced) this.dirty = true;
     if (this.drift && !this.reduced) { this.cam.yaw += dt * .006; this.dirty = true; }
     const ft = this.opt.flat ? 1 : 0; if (this.flat !== ft) { const st = this.reduced ? 1 : dt / 1.6; this.flat = ft > this.flat ? Math.min(1, this.flat + st) : Math.max(0, this.flat - st); this.dirty = true; }
